@@ -1,0 +1,40 @@
+import { connection } from "next/server";
+import { ZodError, z } from "zod";
+import { apiError, ok } from "@/lib/api";
+import { getCurrentProfile } from "@/lib/auth/require-user";
+import { createClient } from "@/lib/supabase/server";
+
+const querySchema = z.object({
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+  pageSize: z.coerce.number().int().min(10).max(50).default(20),
+});
+
+export async function GET(request: Request) {
+  await connection();
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) return Response.json({ error: "Authentication required" }, { status: 401 });
+    if (profile.role !== "SUPER_ADMIN") return Response.json({ error: "Super Admin required" }, { status: 403 });
+
+    const input = querySchema.parse(Object.fromEntries(new URL(request.url).searchParams.entries()));
+    const db = await createClient();
+    let query = db.from("profiles").select("id,full_name,phone,is_active,created_at", { count: "exact" })
+      .eq("role", "ADMIN").order("full_name");
+    if (input.search) {
+      const search = input.search.replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 120);
+      if (!search) return Response.json({ error: "Enter a search using letters, numbers, spaces, or hyphens" }, { status: 400 });
+      query = query.ilike("full_name", `%${search}%`);
+    }
+    const start = (input.page - 1) * input.pageSize;
+    const { data, error, count } = await query.range(start, start + input.pageSize - 1);
+    if (error) throw error;
+    return ok({ rows: data ?? [], total: count ?? 0, page: input.page, pageSize: input.pageSize });
+  } catch (error) {
+    if (error instanceof ZodError) return apiError(error);
+    console.error("Could not load Super Admin directory", {
+      message: error instanceof Error ? error.message : "Unknown Admin directory error",
+    });
+    return Response.json({ error: "Admin accounts could not be loaded" }, { status: 500 });
+  }
+}

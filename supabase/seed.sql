@@ -8,7 +8,7 @@ on conflict(name) do update set description=excluded.description;
 
 insert into public.wards(name,code) values
 ('Ward 01','W-01'),('Ward 02','W-02'),('Ward 03','W-03'),('Ward 04','W-04'),('Ward 05','W-05')
-on conflict(code) do update set name=excluded.name;
+on conflict do nothing;
 
 insert into public.categories(name,description,suggested_department_id) values
 ('Pothole','Road surface damage', (select id from public.departments where name='Road Maintenance')),

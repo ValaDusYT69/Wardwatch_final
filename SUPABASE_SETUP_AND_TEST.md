@@ -8,7 +8,7 @@ This is a static review of the checked-in migrations and application calls. No `
 
 The official Supabase CLI is now installed locally as a pinned npm development dependency (currently 3.4.0). Local CLI configuration exists at `supabase/config.jsonc`. No project is linked and no remote authentication, migration status, migration repair or push has been performed.
 
-The new remediation is defined in `20261128170000_critical_database_security.sql`. It has **not** been applied or tested against a database. Apply it in a disposable Supabase project first, complete the manual checks below, then schedule live use. Never treat successful local tests as live RLS or Storage verification.
+The Super Admin and Authority application workflow depends on migrations `20261128180000`, `20261128181000`, and the additive forward migration `20261128230400`. The historical `20261128181000` file is unchanged from repository `HEAD`; later approval, validation, and privilege changes are in `20261128230400`. No remote migration ledger was queried, so the deployed state is unknown. Apply the complete ordered sequence in a disposable Supabase project first and complete the manual checks below. Never treat successful local tests as live RLS or Storage verification.
 
 ## Migration execution order
 
@@ -20,7 +20,12 @@ Apply these files in this exact order, once, in a disposable Supabase project fi
 4. `supabase/migrations/20261128150000_report_media_policies.sql`
 5. `supabase/migrations/20261128160000_completion_policies.sql`
 6. `supabase/migrations/20261128170000_critical_database_security.sql`
-7. `supabase/seed.sql`
+7. `supabase/migrations/20261128180000_add_super_admin_role.sql`
+8. `supabase/migrations/20261128181000_authority_applications_and_role_management.sql`
+9. `supabase/migrations/20261128230400_hierarchical_role_management.sql`
+10. `supabase/seed.sql`
+
+For an existing database, first verify its migration ledger. If `20261128181000` is already recorded, do not replay or edit it; apply only the missing forward migration `20261128230400` after confirming its prerequisites. Do not repair migration history or run these changes against production as part of this review.
 
 ## Supabase CLI workflow
 
@@ -57,25 +62,24 @@ Do not repair migration history solely because a table or enum exists. Do not us
 1. Create a Supabase project intended for testing, not production.
 2. Open **SQL Editor** in the Supabase Dashboard and create a new query.
 3. Paste and run the complete contents of migration 1. Confirm it completes successfully.
-4. Repeat in order through migrations 2–6. Stop on any error; do not skip a failed migration or blindly rerun a partially applied file.
-5. Before first-admin bootstrap, run `select session_user, current_user;` in SQL Editor and confirm the session user is `postgres`.
-6. Follow the first-admin procedure below.
-7. Run `supabase/seed.sql` after all migrations succeed.
-8. Run the read-only verification queries below.
+4. Repeat in order through migrations 2–9. Run migration 7 by itself and confirm it is committed before migration 8 references the new enum value. Stop on any error; do not skip a failed migration or blindly rerun a partially applied file.
+5. Run `supabase/seed.sql` after all migrations succeed.
+6. Follow the first-admin and first-Super-Admin procedure below only in the intended environment.
+7. Run the read-only verification queries below.
 
 The migration files are ordered one-time DDL, not a migration runner: the initial migration creates enums, tables, triggers and policies without `IF NOT EXISTS`; re-running it is not safe. Migration `20261128160000_completion_policies.sql` drops and recreates the `report_media_kind_check` constraint. The new security migration updates only the `report-media` bucket configuration and replaces WardWatch's explicitly named policies; it does not delete Storage objects or drop unrelated policies.
 
-The initial migration was corrected to compare Supabase's documented `storage.objects.owner_id` text field with `auth.uid()::text`. This source change is necessary for clean installs against the documented schema. If an environment already applied the old initial migration, do not rerun or edit its recorded history; apply the new migration and verify the resulting policies.
+The initial migration was corrected to compare Supabase's documented `storage.objects.owner_id` text field with `auth.uid()::text`. This source change is necessary for clean installs against the documented schema. If an environment already applied the old initial migration, do not rerun or edit its recorded history; reconcile the actual schema and migration history before any hosted action. The three role-management migrations are additive except for the isolated enum extension; none may be applied until the prior schema is verified.
 
 ## Static migration and schema findings
 
 ### Objects defined
 
-- Enums: `public.user_role` (`CITIZEN`, `ADMIN`, `AUTHORITY`), `public.report_status` (12 statuses), and `public.priority` (`LOW`, `NORMAL`, `HIGH`, `CRITICAL`).
-- Tables: `profiles`, `wards`, `departments`, `categories`, `reports`, `report_media`, `assignments`, `resolution_submissions`, `status_history`, `notifications`, and `audit_logs`.
+- Enums: `public.user_role` (`CITIZEN`, `ADMIN`, `AUTHORITY`, then `SUPER_ADMIN` in migration 1800), `public.report_status` (12 statuses), and `public.priority` (`LOW`, `NORMAL`, `HIGH`, `CRITICAL`).
+- Tables: `profiles`, `wards`, `departments`, `categories`, `reports`, `report_media`, `assignments`, `resolution_submissions`, `status_history`, `notifications`, `audit_logs`, `authority_applications`, `authority_application_history`, and `admin_appointment_history`.
 - UUID primary keys and foreign keys are present. Report references are unique. Report coordinates, title/description length, and media `kind` have checks. Unique constraints exist for department/ward/category names, ward codes, and assignment-per-report.
 - Indexes explicitly created: report citizen/date, report status, assignment authority, notification recipient/date. Consider indexes on high-volume `report_media.report_id`, `resolution_submissions.report_id`, and `status_history.report_id` after measuring.
-- Triggers: auth-user profile creation; report status history and `updated_at`; profile role/department-change guard; update timestamps for profiles, departments, categories and wards. `assignments.updated_at` and `resolution_submissions.updated_at` have no update trigger.
+- Triggers: auth-user profile creation; report status history and `updated_at`; profile role/department-change guard; update timestamps for profiles, departments, categories and wards; application history capture; and a delete guard preventing removal of the final Super Admin. `assignments.updated_at` and `resolution_submissions.updated_at` have no update trigger.
 - RLS is enabled on all application tables in the initial migration. Additional policies are added in migrations 4 and 5.
 
 ### Column and relationship inventory
@@ -83,7 +87,7 @@ The initial migration was corrected to compare Supabase's documented `storage.ob
 - `departments`: `id`, `name`, `description`, `created_at`, `updated_at`.
 - `wards`: `id`, `name`, `code`, `created_at`, `updated_at`.
 - `categories`: `id`, `name`, `description`, `suggested_department_id`, `created_at`, `updated_at`.
-- `profiles`: auth-user `id`, `full_name`, `role`, `department_id`, `phone`, `avatar_url`, `created_at`, `updated_at`. `id` references `auth.users`; `department_id` references `departments`.
+- `profiles`: auth-user `id`, `full_name`, `role`, `department_id`, `phone`, `avatar_url`, `is_active`, `created_at`, `updated_at`. `id` references `auth.users`; `department_id` references `departments`.
 - `reports`: `id`, `reference_number`, `title`, `description`, `citizen_id`, `category_id`, `ward_id`, `status`, `priority`, `latitude`, `longitude`, `address`, `review_remarks`, `created_at`, `updated_at`. Citizen/category/ward columns reference their corresponding tables.
 - `report_media`: `id`, `report_id`, `storage_path`, `kind`, `uploaded_by`, `created_at`. Report and uploader IDs reference `reports` and `profiles`.
 - `assignments`: `id`, `report_id`, `authority_id`, `department_id`, `assigned_by`, `accepted_at`, `started_at`, `created_at`, `updated_at`. Report, authority, department and assigner references are foreign keys; report_id is unique, so at most one assignment row per report.
@@ -91,14 +95,31 @@ The initial migration was corrected to compare Supabase's documented `storage.ob
 - `status_history`: `id`, `report_id`, `from_status`, `to_status`, `changed_by`, `remarks`, `created_at`.
 - `notifications`: `id`, `recipient_id`, `title`, `body`, `href`, `read_at`, `created_at`.
 - `audit_logs`: `id`, `actor_id`, `action`, `entity_type`, `entity_id`, `metadata`, `created_at`.
+- `authority_applications`: applicant profile reference, organization, designation, official email, contact, requested department, ward/jurisdiction, justification, status and review fields, plus the final approved department.
+- `authority_application_history`: append-only snapshots of application submissions, edits, decisions and status changes.
+- `admin_appointment_history`: append-only appointment/revocation events with actor and target identity snapshots.
 
 ### Function/RPC inventory
 
-The workflow migration defines `transition_report`, `audit_event`, `notify_user`, `admin_verify_report`, `admin_reject_report`, `admin_assign_report`, `authority_accept_assignment`, `authority_start_work`, `authority_submit_resolution`, `admin_approve_resolution`, `admin_request_revision`, `citizen_request_reopening`, and `admin_approve_reopening`. The completion migration adds `admin_reject_reopening`.
+The workflow migration defines `transition_report`, `audit_event`, `notify_user`, `admin_verify_report`, `admin_reject_report`, `admin_assign_report`, `authority_accept_assignment`, `authority_start_work`, `authority_submit_resolution`, `admin_approve_resolution`, `admin_request_revision`, `citizen_request_reopening`, and `admin_approve_reopening`. The completion migration adds `admin_reject_reopening`. The role migrations add `is_super_admin`, `is_active_profile`, `bootstrap_first_super_admin`, `submit_authority_application`, `resubmit_authority_application`, `review_authority_application`, `appoint_admin`, `revoke_admin`, and `set_account_status`.
 
 The app's RPC parameter names match the SQL signatures for those calls (`p_report_id`, `p_remarks`, `p_authority_id`, `p_department_id`, `p_assignment_id`, `p_description`, and `p_resolution_id`). `admin_start_report_review(p_report_id uuid)` is exposed through `/api/reports/[reportId]/start-review`. Resolution approval continues to pass the exact `resolutionId` in the path. Return types in SQL are `public.reports`, `public.assignments`, `public.resolution_submissions`, or `void` for internal audit/notification helpers. The app expects the mutation RPC results as JSON data.
 
 The remediation migration sets `search_path=pg_catalog, public` on workflow and trigger functions; application relation references remain schema-qualified. Sensitive workflow RPCs are revoked from `PUBLIC`, `anon`, and `service_role` and explicitly granted to `authenticated`, with role and ownership checks in each function. The bootstrap function is executable only by its database owner. Table privileges are revoked from `PUBLIC`/`anon`/`authenticated` and the required authenticated operations are re-granted narrowly.
+
+### Super Admin and Authority application security (static review; not live-verified)
+
+- `SUPER_ADMIN` is introduced in its own migration so PostgreSQL commits the enum value before the next migration uses it. Public registration still creates the schema-default `CITIZEN`; no role metadata is accepted from registration.
+- `is_admin()` includes active `ADMIN` and `SUPER_ADMIN` profiles. The final `assert_admin()` delegates to that helper so Super Admins can use existing administrative RPCs. App/API checks allow Super Admin through Admin routes, while Super Admin appointment endpoints remain strict-role checks.
+- `appoint_admin(uuid)` only promotes an existing active `CITIZEN`; `revoke_admin(uuid)` only changes an `ADMIN` to `CITIZEN`. Both are SECURITY DEFINER with pinned search paths, require `is_super_admin()`, write appointment history, write audit records and notify the affected account in the same transaction. Their execution is granted only to `authenticated`, and the database functions independently recheck permissions and target state.
+- `bootstrap_first_super_admin(uuid)` is a separate, one-time, SQL-Editor/database-owner-only procedure. It only promotes an existing active `ADMIN`, verifies that no Super Admin exists, is transaction-locked, and has no EXECUTE grant for `PUBLIC`, `anon`, `authenticated`, or `service_role`.
+- The profile guard only permits role/department changes through the bootstrap, application-review, or Super Admin appointment operations. The delete trigger serializes deletion checks and rejects deleting the final `SUPER_ADMIN`. The account-status RPC is not executable by API roles until an account deactivation workflow also enforces inactive-account access restrictions.
+- The forward migration adds `approved_department_id`, backfills existing approved applications from the previously approved `department_id`, and replaces the old three-argument review RPC with the four-argument final-department signature. It removes the obsolete direct-write application policies and restores read-only authenticated table grants.
+- Citizens submit or resubmit through SECURITY DEFINER RPCs. Authenticated table access is read-only; direct application INSERT/UPDATE is revoked. Review decisions require Admin, meaningful review remarks for rejection/information requests, an explicit final department for approval, current pending status, and a different reviewer. Approval and profile promotion are one transaction; failed promotion rolls back the decision, history, audit and notification.
+- Approval assigns the selected final `department_id` to the applicant profile. Existing report-assignment RPC validation still checks the target Authority role and department in PostgreSQL; filtering the UI list is not the security boundary.
+- `authority_application_history` is readable only by the applicant or an Admin/Super Admin. `admin_appointment_history` is readable only by Super Admin. Both are write-only to database functions/triggers for API roles.
+
+These are source-level contracts only. Confirm all function owners, `proconfig`, ACLs, RLS policies and trigger behavior in a disposable project before considering a live rollout.
 
 ### Security fixes in the new migration (static review; not live-verified)
 
@@ -118,12 +139,12 @@ The corrected `owner_id` type is based on the [Supabase Storage schema](https://
 - The new SQL has not been applied to any database. Verify all permissions, triggers and policies after migration in a disposable project.
 - Unknown legacy Storage policies are intentionally not dropped by the migration. Since permissive policies combine with OR, inspect them manually and remove only policies confirmed to be overbroad.
 - Storage reads are limited to Admins and users related to the report through metadata (the citizen owner or currently assigned Authority). Uploader ownership alone does not grant lasting read access. Signed URLs are created with a 300-second expiry by the client and no public URL helper was found. A signed URL is a bearer URL for its lifetime; protect it accordingly.
-- The seed is repeatable for the normal initial data set. `ON CONFLICT` targets department name, ward code, and category name. If a ward's seeded name already exists under a different code, the ward upsert may still violate the separate unique name constraint.
+- The seed creates no users or roles. Department/category rows upsert by unique name; ward rows use `ON CONFLICT DO NOTHING`, so a conflicting ward name or code is safely left untouched rather than failing or overwriting an unrelated row. Reruns do not create duplicate lookup records.
 - `reports.reference_number` has a unique constraint, but its 6-hex-character suffix can collide; a collision safely fails the insert rather than silently duplicating the reference.
 
 ## Seed data
 
-Run `supabase/seed.sql` only after all schema migrations succeed. It inserts five departments, five wards and five categories with department links. It creates no users and no ADMIN account. Rerunning it updates the matching seed rows.
+Run `supabase/seed.sql` only after all schema migrations succeed. It inserts five departments, five wards and five categories with department links. It creates no users and no role accounts. Department/category upserts refresh their known seed values; ward conflicts are ignored to avoid overwriting a row that conflicts by either unique name or code.
 
 ## Private Storage verification
 
@@ -150,9 +171,9 @@ order by schemaname, tablename, policyname;
 
 The bucket query must return one row with `public = false`. Review every returned policy, not only the names introduced by these migrations. Do not use `getPublicUrl()` or public bucket links for report evidence. The checked-in gallery uses `createSignedUrl(..., 300)` and relies on Storage SELECT authorization.
 
-## First ADMIN bootstrap
+## First ADMIN and Super Admin bootstrap
 
-The actual profile schema is `public.profiles(id uuid primary key references auth.users(id), full_name, role public.user_role, department_id, phone, avatar_url, created_at, updated_at)`. The auth trigger creates a `CITIZEN` profile. There is no email column in `profiles`.
+After migrations 1810 and 2304, the profile schema is `public.profiles(id uuid primary key references auth.users(id), full_name, role public.user_role, department_id, phone, avatar_url, is_active, created_at, updated_at)`. The auth trigger creates an active `CITIZEN` profile. There is no email column in `profiles`.
 
 Find an existing registered user's profile using a read-only query:
 
@@ -163,20 +184,28 @@ join auth.users as u on u.id = p.id
 where lower(u.email) = lower('EXISTING-REGISTERED-EMAIL');
 ```
 
-After migration `20261128170000_critical_database_security.sql` has been applied to the intended project:
+After all migrations through `20261128230400_hierarchical_role_management.sql` have been applied and verified in a disposable project:
 
 1. Register the account through Supabase Auth so the `auth_profile_created` trigger creates its Citizen profile.
 2. In SQL Editor, check `select session_user, current_user;`. Continue only if `session_user` is `postgres`.
 3. Run the lookup query above and carefully verify the target email and UUID.
-4. Call the owner-only function with that exact UUID:
+4. If there is no existing `ADMIN`, call the owner-only first-Admin function with that exact UUID:
 
 ```sql
 select public.bootstrap_first_admin('EXISTING-AUTH-USER-UUID'::uuid);
 ```
 
-The function only works while no profile has role `ADMIN`. It is not granted to `anon`, `authenticated`, or `service_role`; no API is created. It does not disable the trigger and the transaction-local marker is cleared before return. It creates an audit record. If the `session_user` check does not show `postgres`, stop and use the project's documented database-owner process; do not change the function check or bypass the trigger.
+This first function only works while no profile has role `ADMIN`. If an Admin already exists, do not call it; select the existing Admin instead. In either case, verify the target is the intended active registered user before continuing.
 
-Once the first administrator exists, authority promotion is available through the Admin-only authority-management API.
+5. Promote the verified first Admin to the first Super Admin using the separate owner-only, one-time function:
+
+```sql
+select public.bootstrap_first_super_admin('EXISTING-AUTH-USER-UUID'::uuid);
+```
+
+`bootstrap_first_super_admin(uuid)` only accepts an existing active `ADMIN` profile, takes an advisory transaction lock, rejects if any `SUPER_ADMIN` already exists, uses the database trigger's transaction-local authorization marker, writes an audit event, and notifies the account. Its EXECUTE privilege is revoked from `PUBLIC`, `anon`, `authenticated`, and `service_role`; it is not exposed as an API or UI action. The function itself requires SQL Editor `session_user = 'postgres'`. Do not modify roles directly, disable the profile trigger, set the authorization marker manually, or rerun a bootstrap after a Super Admin exists. Both bootstrap functions fail closed if SQL Editor is not operating as the database owner.
+
+After bootstrap, the Super Admin can appoint additional existing active Citizens through `/super-admin/admins`. Ordinary Admins cannot use that route or the appointment RPC. Authority accounts are created only after an Admin approves a Citizen's application and selects the final department.
 
 ## Auth redirect configuration
 
@@ -199,7 +228,7 @@ Google OAuth requires manual external configuration. The application does not co
    - the deployed application origin plus `/auth/callback`
 8. Set the Site URL to the correct local or production origin.
 
-The callback exchanges the PKCE code, loads the database profile, then redirects `ADMIN`, `AUTHORITY`, or `CITIZEN` to the corresponding dashboard. Google metadata and user-supplied role values are never used for role assignment. Google sign-up profiles are created as `CITIZEN` by the existing auth profile trigger.
+The callback exchanges the PKCE code, loads the database profile, then redirects `SUPER_ADMIN`, `ADMIN`, `AUTHORITY`, or `CITIZEN` to the corresponding dashboard. Google metadata and user-supplied role values are never used for role assignment. Google sign-up profiles are created as `CITIZEN` by the existing auth profile trigger.
 
 Live Google OAuth has not been verified until the provider is configured and a real callback test succeeds.
 
@@ -270,6 +299,28 @@ from information_schema.role_table_grants
 where table_schema = 'public'
   and grantee in ('anon', 'authenticated', 'service_role')
 order by grantee, table_name, privilege_type;
+
+-- Role and application state counts
+select role, count(*) as profile_count
+from public.profiles
+group by role
+order by role;
+
+select status, count(*) as application_count
+from public.authority_applications
+group by status
+order by status;
+
+-- Recent appointment and application history
+select action, target_name, actor_name, created_at
+from public.admin_appointment_history
+order by created_at desc
+limit 50;
+
+select application_id, event, from_status, to_status, changed_by, created_at
+from public.authority_application_history
+order by created_at desc
+limit 50;
 ```
 
 Do not treat an SQL Editor query run as `postgres` as an RLS test: owner/service roles may bypass RLS.
@@ -278,10 +329,13 @@ Do not treat an SQL Editor query run as `postgres` as an RLS test: owner/service
 
 After all migrations have been applied and verified in a disposable project:
 
-1. Register two ordinary users through `/register`; both should receive `CITIZEN` profiles from the auth trigger. Use one as the report owner and the second for cross-citizen access tests.
-2. Sign in as the first Admin and promote a dedicated test user to `AUTHORITY` with the Admin authority-management operation, assigning a seeded department. Do not make a public registration form for Admin or Authority.
-3. Use a separate browser profile/private window for each account so cookies do not get mixed.
-4. Keep test accounts and uploaded data in a disposable Supabase project. Never put service-role keys in browser tests.
+1. Register ordinary users through `/register`; every new account should receive a `CITIZEN` profile regardless of user or OAuth metadata. Use separate accounts for the first Super Admin bootstrap, Citizen report owner, cross-citizen access test, and Authority applicant.
+2. Complete the first-Admin and first-Super-Admin SQL Editor bootstrap steps above with the chosen pre-registered account. Do not insert or update a profile role directly.
+3. Use the Super Admin workspace to appoint an existing Citizen account as a regular Admin. Confirm the new Admin appears in `/super-admin/admins` and both the actor/target activity records are present.
+4. As a different Citizen, submit the form at `/citizen/authority-application` using a real configured department and ward. The Citizen's account stays `CITIZEN` while the application is pending or rejected.
+5. As an Admin, review the application at `/admin/authority-applications`, enter a final department, and approve. Confirm the database sets that exact `department_id` and the directory/assignment workflow recognizes the Authority. Also test rejection and resubmission with reviewer remarks.
+6. Use a separate browser profile/private window for each account so cookies do not get mixed.
+7. Keep test accounts and uploaded data in a disposable Supabase project. Never put service-role keys in browser tests.
 
 ## RLS security test cases
 
@@ -299,19 +353,29 @@ Use the application with ordinary authenticated user sessions and the publishabl
 10. Test metadata insertion against a path owned by a different account and a nonexistent path; both should be rejected. Confirm citizen upload accepts only `INITIAL` on their own `SUBMITTED` report and authority evidence only for their assigned in-progress report.
 11. Confirm an ordinary Citizen/Authority cannot invoke `bootstrap_first_admin`; confirm database-owner invocation succeeds once and a second invocation fails. Do not disable the trigger.
 12. Attempt approval with a stale resolution ID and with the assigned authority promoted to Admin; both calls must fail without changing status/history/notifications.
+13. Confirm no public registration metadata, direct profile update, or ordinary Admin RPC can create an `ADMIN` or `SUPER_ADMIN` profile.
+14. Confirm only a Super Admin can appoint an existing active Citizen or revoke an Admin; test self-promotion, duplicate appointment, pending-Authority-application conflict, nonexistent user, inactive Citizen, and ordinary Admin attempts through both API and RPC.
+15. Confirm an ordinary Admin is denied `/super-admin/*`, `/api/super-admin/*`, `appoint_admin`, and `revoke_admin`; a Super Admin can access normal `/admin/*` pages and Admin workflow RPCs.
+16. Confirm applicants can read only their own application/history and cannot directly insert, alter status, alter review remarks, or change profile role/department. Rejection leaves the applicant a Citizen; resubmission returns the application to pending.
+17. Confirm approval requires an explicit existing final department and meaningful rejection/information-request remarks. Verify an approved application, profile department, audit event, history entry, and applicant notification are created atomically.
+18. Confirm the application-history and Admin-appointment-history tables are read-only to authenticated clients and visible only to the intended applicant/Admin or Super Admin.
+19. With at least two Super Admins in the disposable project, attempt to delete one, then attempt to delete the final one; the final deletion must fail. Confirm authenticated, anonymous, and service-role RPC calls to `set_account_status` are denied.
+20. Verify an Authority from another department is excluded by the Admin selector and rejected by the assignment RPC even if a crafted API request supplies its ID.
 
 ## End-to-end workflow
 
-Run only in a disposable configured project after applying and verifying migration 1700:
+Run only in a disposable configured project after applying and verifying all migrations:
 
-1. Register/login as a Citizen.
-2. Create a pothole report with seeded category/ward, address, map point and initial image.
-3. Confirm the returned reference number, own report detail, private image preview, and initial status.
-4. Sign in as Admin, verify the report, and assign it to the test authority in the matching department.
-5. Sign in as the Authority, accept the assignment, start work, upload before/after evidence and submit a description.
-6. As Admin, inspect evidence and approve. Confirm the citizen's status changes to `RESOLVED` and notifications/history are correct.
-7. Repeat with a revision request. Confirm the Authority can resubmit and verify that the Admin cannot approve a stale prior resolution ID.
-8. As Citizen, request reopening. As Admin, separately test approval (`REOPENED`) and rejection (`RESOLVED`).
-9. Verify all unauthorized cross-account reads/writes listed above.
+1. Complete both one-time database-owner bootstraps and appoint a regular Admin using the Super Admin workspace.
+2. Register/login as a Citizen, submit an Authority application, and verify pending status/history.
+3. As Admin, approve with a selected final department; verify that the applicant becomes an Authority, receives a notification, and appears in only the correct department.
+4. Register/login as a second Citizen and create a pothole report with seeded category/ward, address, map point and initial image.
+5. Confirm the returned reference number, own report detail, private image preview, and initial status.
+6. Sign in as Admin or Super Admin, verify the report, and assign it to the test Authority in the matching department.
+7. Sign in as the Authority, accept the assignment, start work, upload before/after evidence and submit a description.
+8. As Admin or Super Admin, inspect evidence and approve. Confirm the Citizen's status changes to `RESOLVED` and notifications/history are correct.
+9. Repeat with a revision request. Confirm the Authority can resubmit and verify that an Admin cannot approve a stale prior resolution ID or their own Authority resolution.
+10. As Citizen, request reopening. As Admin or Super Admin, separately test approval (`REOPENED`) and rejection (`RESOLVED`).
+11. Verify all unauthorized cross-account reads/writes listed above and inspect Super Admin appointment/application audit history.
 
-The checked-in Vitest workflow-contract tests are static contract tests, not live Postgres/RLS integration tests. No Playwright browser run or live Supabase test is claimed by this document.
+The checked-in Vitest workflow-contract tests are static contract tests, not live Postgres/RLS integration tests. Local Playwright coverage only checks public routes and unauthenticated route protection; it does not provision/authenticate test accounts or verify live database workflows. No live Supabase test is claimed by this document.
