@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Filter, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PRIORITIES, REPORT_STATUSES } from "@/types/workflow";
+import { StatusBadge } from "@/components/reports/status-badge";
 
 type ReportRow = {
   id: string;
@@ -184,7 +185,7 @@ export function AdminReportTable({ categories, wards }: { categories: Lookup[]; 
                   <tr className="hover:bg-slate-50" key={report.id}>
                     <td className="px-5 py-4"><Link className="font-bold text-slate-950 hover:text-indigo-700" href={`/admin/reports/${report.id}`}>{report.title}</Link><p className="mt-1 text-xs text-slate-500">{report.reference_number} · {ward?.name ?? "Ward unavailable"}</p></td>
                     <td className="px-4 py-4 text-slate-600">{category?.name ?? "-"}</td>
-                    <td className="px-4 py-4"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{report.status.replaceAll("_", " ")}</span></td>
+                    <td className="px-4 py-4"><StatusBadge status={report.status} /></td>
                     <td className="px-4 py-4"><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">{report.priority}</span></td>
                     <td className="px-5 py-4 text-slate-500">{new Date(report.created_at).toLocaleDateString()}</td>
                   </tr>

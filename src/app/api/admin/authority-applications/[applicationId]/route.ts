@@ -3,6 +3,10 @@ import { apiError, ok } from "@/lib/api";
 import { isAdministrativeRole } from "@/lib/permissions";
 import { getCurrentProfile } from "@/lib/auth/require-user";
 import { createClient } from "@/lib/supabase/server";
+import {
+  authorityApplicationSchemaUnavailable,
+  isAuthorityApplicationSchemaMissing,
+} from "@/lib/authority-applications/errors";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -32,6 +36,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ app
     return ok({ application, applicant: applicantResult.data, history: historyResult.data ?? [] });
   } catch (error) {
     console.error("Could not load Authority application detail", {
+      message: error instanceof Error ? error.message : "Unknown application detail error",
+    });
+    if (isAuthorityApplicationSchemaMissing(error)) return authorityApplicationSchemaUnavailable();
+    console.error("Could not load Authority application detail", {
+      code: error instanceof Error && "code" in error ? error.code : undefined,
       message: error instanceof Error ? error.message : "Unknown application detail error",
     });
     return apiError(error);

@@ -6,6 +6,7 @@ export const adminDirectoryQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(10).max(50).default(20),
   search: z.string().trim().max(120).optional(),
   role: z.enum(USER_ROLES).optional(),
+  status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
 });
 
 export function sanitizeDirectorySearch(value: string): string {

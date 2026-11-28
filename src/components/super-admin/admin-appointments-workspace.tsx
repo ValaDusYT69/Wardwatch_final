@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { LoaderCircle, Search } from "lucide-react";
 
-type UserRow = { id: string; full_name: string | null; phone: string | null; created_at: string; is_active?: boolean };
+type UserRow = { id: string; full_name: string | null; phone: string | null; created_at: string; is_active?: boolean | null };
 type View = "admins" | "citizens";
 
 export function AdminAppointmentsWorkspace() {
@@ -90,8 +90,8 @@ export function AdminAppointmentsWorkspace() {
               {rows.map((user) => <tr key={user.id} className="hover:bg-slate-50">
                 <td className="px-5 py-4"><p className="font-bold text-slate-900">{user.full_name || "Unnamed user"}</p><p className="mt-1 text-xs text-slate-500">Registered {user.created_at.slice(0, 10)}</p></td>
                 <td className="px-4 py-4 text-slate-600">{user.phone || "Not provided"}</td>
-                <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${user.is_active === false ? "bg-slate-100 text-slate-500" : "bg-emerald-50 text-emerald-700"}`}>{user.is_active === false ? "Inactive" : "Active"}</span></td>
-                <td className="px-5 py-4 text-right"><button type="button" disabled={Boolean(busyId) || (view === "citizens" && user.is_active === false)} onClick={() => void changeAppointment(user, view === "citizens")} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50 ${view === "admins" ? "border border-red-200 text-red-700 hover:bg-red-50" : "bg-indigo-600 text-white hover:bg-indigo-700"}`}>{busyId === user.id && <LoaderCircle className="size-3.5 animate-spin" />}{view === "admins" ? "Revoke Admin" : "Appoint Admin"}</button></td>
+                <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${user.is_active === true ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{user.is_active === true ? "Active" : user.is_active === false ? "Inactive" : "Status unavailable"}</span></td>
+                <td className="px-5 py-4 text-right"><button type="button" disabled={Boolean(busyId) || (view === "citizens" && user.is_active !== true)} onClick={() => void changeAppointment(user, view === "citizens")} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50 ${view === "admins" ? "border border-red-200 text-red-700 hover:bg-red-50" : "bg-indigo-600 text-white hover:bg-indigo-700"}`}>{busyId === user.id && <LoaderCircle className="size-3.5 animate-spin" />}{view === "admins" ? "Revoke Admin" : user.is_active === true ? "Appoint Admin" : "Account status required"}</button></td>
               </tr>)}
             </tbody>
           </table>

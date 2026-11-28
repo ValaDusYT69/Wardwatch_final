@@ -6,6 +6,10 @@ import {
 } from "@/lib/authority-applications/validation";
 import { getCurrentProfile } from "@/lib/auth/require-user";
 import { createClient } from "@/lib/supabase/server";
+import {
+  authorityApplicationSchemaUnavailable,
+  isAuthorityApplicationSchemaMissing,
+} from "@/lib/authority-applications/errors";
 
 function rpcInput(input: ReturnType<typeof authorityApplicationInputSchema.parse>) {
   return {
@@ -37,6 +41,7 @@ export async function GET() {
     const error = applicationResult.error ?? departmentsResult.error ?? wardsResult.error;
     if (error) {
       console.error("Could not load Citizen Authority application", { message: error.message });
+      if (isAuthorityApplicationSchemaMissing(error)) return authorityApplicationSchemaUnavailable();
       return Response.json({ error: "Authority application information could not be loaded" }, { status: 500 });
     }
 
@@ -46,6 +51,7 @@ export async function GET() {
       : { data: [], error: null };
     if (historyResult.error) {
       console.error("Could not load Authority application history", { message: historyResult.error.message });
+      if (isAuthorityApplicationSchemaMissing(historyResult.error)) return authorityApplicationSchemaUnavailable();
       return Response.json({ error: "Application history could not be loaded" }, { status: 500 });
     }
     return ok({
@@ -72,6 +78,7 @@ export async function POST(request: Request) {
     return ok(data, 201);
   } catch (error) {
     if (error instanceof ZodError) return apiError(error);
+    if (isAuthorityApplicationSchemaMissing(error)) return authorityApplicationSchemaUnavailable();
     console.error("Could not submit Authority application", {
       message: error instanceof Error ? error.message : "Unknown application submission error",
     });
@@ -100,6 +107,7 @@ export async function PATCH(request: Request) {
     return ok(data);
   } catch (error) {
     if (error instanceof ZodError) return apiError(error);
+    if (isAuthorityApplicationSchemaMissing(error)) return authorityApplicationSchemaUnavailable();
     console.error("Could not resubmit Authority application", {
       message: error instanceof Error ? error.message : "Unknown application resubmission error",
     });

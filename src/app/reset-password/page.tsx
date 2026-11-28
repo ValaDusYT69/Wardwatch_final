@@ -14,7 +14,7 @@ export default function ResetPassword(){
   }
   return (
     <main className="flex min-h-screen items-center justify-center px-5 py-12">
-      <div className="surface w-full max-w-md rounded-3xl p-6 sm:p-8">
+      <div className="surface auth-card w-full max-w-md rounded-3xl p-6 sm:p-8">
         <p className="text-sm font-bold text-indigo-600">Account recovery</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Set a new password</h1>
         <form action={submit} className="mt-6 grid gap-4">

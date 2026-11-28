@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { AdminPageLoading } from "@/components/admin/admin-page-loading";
 import { ReportStatusChart } from "@/components/dashboard/report-status-chart";
+import { AnimatedMetric } from "@/components/dashboard/animated-metric";
 import { getAdminReportMetrics } from "@/lib/admin/report-metrics";
 
 export default function AdminAnalytics() {
@@ -38,8 +39,8 @@ async function AdminAnalyticsContent() {
       ) : (
         <>
           <section className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <article className="surface rounded-2xl p-5"><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Total reports</p><p className="mt-3 text-3xl font-bold text-slate-950">{metrics.data.total}</p></article>
-            {metrics.data.summary.map((item) => <article key={item.label} className="surface rounded-2xl p-5"><p className="text-xs font-bold uppercase tracking-wider text-slate-400">{item.label}</p><p className="mt-3 text-3xl font-bold text-slate-950">{item.value}</p></article>)}
+            <article className="surface metric-card rounded-2xl p-5"><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Total reports</p><p className="mt-3 text-3xl font-bold text-slate-950"><AnimatedMetric value={metrics.data.total} /></p></article>
+            {metrics.data.summary.map((item) => <article key={item.label} className="surface metric-card rounded-2xl p-5"><p className="text-xs font-bold uppercase tracking-wider text-slate-400">{item.label}</p><p className="mt-3 text-3xl font-bold text-slate-950"><AnimatedMetric value={item.value} /></p></article>)}
           </section>
           <section className="mt-7 grid gap-5 xl:grid-cols-2">
             <div className="surface rounded-2xl p-5 sm:p-6"><h2 className="font-bold text-slate-950">Reports by status</h2><div className="mt-5"><ReportStatusChart data={metrics.data.statusCounts}/></div></div>

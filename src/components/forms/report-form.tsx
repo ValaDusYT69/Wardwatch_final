@@ -355,7 +355,7 @@ export function ReportForm() {
       setUploadProgress("Verifying report and image records");
       await verifyReportExists(reportId);
       setUploadProgress("");
-      router.push(`/citizen/reports/${reportId}`);
+      router.push(`/citizen/reports/${reportId}?submitted=1`);
     } catch (submitError) {
       setUploadProgress("");
       setError(submitError instanceof Error ? submitError.message : "Report submission could not be completed.");

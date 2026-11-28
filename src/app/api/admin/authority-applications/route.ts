@@ -4,6 +4,10 @@ import { apiError, ok } from "@/lib/api";
 import { isAdministrativeRole } from "@/lib/permissions";
 import { getCurrentProfile } from "@/lib/auth/require-user";
 import { createClient } from "@/lib/supabase/server";
+import {
+  authorityApplicationSchemaUnavailable,
+  isAuthorityApplicationSchemaMissing,
+} from "@/lib/authority-applications/errors";
 
 const querySchema = z.object({
   status: z.enum(["PENDING", "APPROVED", "REJECTED", "NEEDS_INFORMATION"]).optional(),
@@ -66,7 +70,9 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     if (error instanceof ZodError) return apiError(error);
+    if (isAuthorityApplicationSchemaMissing(error)) return authorityApplicationSchemaUnavailable();
     console.error("Could not load Authority applications", {
+      code: error instanceof Error && "code" in error ? error.code : undefined,
       message: error instanceof Error ? error.message : "Unknown application list error",
     });
     return Response.json({ error: "Authority applications could not be loaded" }, { status: 500 });

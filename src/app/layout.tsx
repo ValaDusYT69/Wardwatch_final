@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "WardWatch",
-  description: "Transparent civic issue reporting and resolution",
+  title: "WardWatch | Civic action, made visible",
+  description: "A clearer path from community voice to civic action.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

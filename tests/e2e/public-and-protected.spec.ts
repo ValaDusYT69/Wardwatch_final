@@ -36,6 +36,8 @@ for (const route of [
   "/citizen/reports",
   "/admin/dashboard",
   "/admin/authority-applications",
+  "/admin/authorities",
+  "/admin/users",
   "/admin/reports",
   "/super-admin/dashboard",
   "/super-admin/admins",

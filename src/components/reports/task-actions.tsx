@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Check, ClipboardCheck, LoaderCircle, Play, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { MEDIA_BUCKET, safeImageName, validateImage } from "@/lib/media";
 
@@ -11,6 +12,16 @@ export function TaskActions({assignmentId,status,reportId}:{assignmentId:string;
   const [afterFiles,setAfterFiles]=useState<File[]>([]);
   const [submitting,setSubmitting]=useState(false);
   const router=useRouter();
+  const progressIndex = status === "RESOLVED"
+    ? 4
+    : status === "RESOLUTION_SUBMITTED"
+      ? 3
+      : ["IN_PROGRESS", "REVISION_REQUESTED", "REOPEN_REQUESTED", "REOPENED"].includes(status)
+        ? 2
+        : status === "ACCEPTED"
+          ? 1
+          : 0;
+  const progressSteps = ["Assigned", "Accepted", "Work in progress", "Submitted for review", "Resolved"];
 
   async function call(action:"accept"|"start"){
     setSubmitting(true);
@@ -46,17 +57,61 @@ export function TaskActions({assignmentId,status,reportId}:{assignmentId:string;
     finally{setSubmitting(false);}
   }
 
-  return <div className="mt-5 grid max-w-2xl gap-3">
-    <div className="flex gap-3">
-      {status==="ASSIGNED"&&<button disabled={submitting} className="primary-button disabled:opacity-60" onClick={()=>void call("accept")}>{submitting?"Processing...":"Accept assignment"}</button>}
-      {status==="ACCEPTED"&&<button disabled={submitting} className="primary-button disabled:opacity-60" onClick={()=>void call("start")}>{submitting?"Processing...":"Start work"}</button>}
+  return (
+    <div className="mt-5 grid max-w-3xl gap-5">
+      <ol className="task-progress grid gap-2 sm:grid-cols-5" aria-label="Task progress">
+        {progressSteps.map((step, index) => {
+          const complete = index < progressIndex;
+          const current = index === progressIndex;
+          return (
+            <li className={`task-progress-step ${complete ? "is-complete" : ""} ${current ? "is-current" : ""}`} key={step} aria-current={current ? "step" : undefined}>
+              <span className="task-progress-marker">{complete ? <Check className="size-3.5" aria-hidden="true" /> : index + 1}</span>
+              <span className="min-w-0 text-[11px] font-semibold leading-4">{step}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="flex flex-wrap gap-3">
+        {status === "ASSIGNED" && (
+          <button disabled={submitting} className="primary-button disabled:opacity-60" onClick={() => void call("accept")}>
+            {submitting ? <LoaderCircle className="size-4 animate-spin" /> : <ClipboardCheck className="size-4" />}
+            {submitting ? "Processing..." : "Accept assignment"}
+          </button>
+        )}
+        {status === "ACCEPTED" && (
+          <button disabled={submitting} className="primary-button disabled:opacity-60" onClick={() => void call("start")}>
+            {submitting ? <LoaderCircle className="size-4 animate-spin" /> : <Play className="size-4" />}
+            {submitting ? "Processing..." : "Start work"}
+          </button>
+        )}
+      </div>
+      {(status === "IN_PROGRESS" || status === "REVISION_REQUESTED") && (
+        <div className="grid gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5">
+          <div>
+            <p className="text-sm font-bold text-slate-900">Document the work</p>
+            <p className="mt-1 text-xs leading-5 text-slate-500">A clear note and before/after evidence help reviewers verify the outcome.</p>
+          </div>
+          <label className="grid gap-2 text-sm font-bold text-slate-700">
+            Work description
+            <textarea value={description} onChange={(event) => setDescription(event.target.value)} minLength={20} maxLength={4000} placeholder="Describe the completed work" className="min-h-28 rounded-xl border border-slate-200 bg-white p-3 font-normal" />
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm font-bold text-slate-700">
+              <span className="flex items-center gap-2"><Upload className="size-4 text-slate-400" aria-hidden="true" /> Before-work photos</span>
+              <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(event) => setBeforeFiles(Array.from(event.target.files ?? []))} className="block w-full text-xs font-medium text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-bold file:text-emerald-800" />
+            </label>
+            <label className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm font-bold text-slate-700">
+              <span className="flex items-center gap-2"><Upload className="size-4 text-slate-400" aria-hidden="true" /> After-work photos</span>
+              <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(event) => setAfterFiles(Array.from(event.target.files ?? []))} className="block w-full text-xs font-medium text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-bold file:text-emerald-800" />
+            </label>
+          </div>
+          <button disabled={submitting || description.trim().length < 20} onClick={() => void submitResolution()} className="primary-button w-fit disabled:cursor-not-allowed disabled:opacity-60">
+            {submitting ? <LoaderCircle className="size-4 animate-spin" /> : <ClipboardCheck className="size-4" />}
+            {submitting ? "Submitting..." : "Submit resolution evidence"}
+          </button>
+        </div>
+      )}
+      {message && <p role="status" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700">{message}</p>}
     </div>
-    {(status==="IN_PROGRESS"||status==="REVISION_REQUESTED")&&<div className="grid gap-3 rounded border bg-white p-4">
-      <textarea value={description} onChange={e=>setDescription(e.target.value)} minLength={20} maxLength={4000} placeholder="Describe the completed work" className="min-h-28 rounded border p-3"/>
-      <label className="text-sm font-medium">Before-work photos<input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={e=>setBeforeFiles(Array.from(e.target.files??[]))} className="mt-1 block rounded border p-2"/></label>
-      <label className="text-sm font-medium">After-work photos<input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={e=>setAfterFiles(Array.from(e.target.files??[]))} className="mt-1 block rounded border p-2"/></label>
-      <button disabled={submitting||description.trim().length<20} onClick={()=>void submitResolution()} className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-60">{submitting?"Submitting...":"Submit resolution evidence"}</button>
-    </div>}
-    {message&&<p role="status" className="text-sm">{message}</p>}
-  </div>;
+  );
 }
