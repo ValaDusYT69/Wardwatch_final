@@ -54,10 +54,63 @@ test("registration form rejects an invalid email or short password", async ({ pa
   await expect(page).toHaveURL(/\/register$/);
 });
 
+test("application page routes have no runtime, hydration, or console errors", async ({ page }) => {
+  const routes = [
+    "/",
+    "/about",
+    "/login",
+    "/register",
+    "/forgot-password",
+    "/reset-password",
+    "/unauthorized",
+    "/citizen/dashboard",
+    "/citizen/reports",
+    "/citizen/reports/new",
+    "/citizen/reports/00000000-0000-4000-8000-000000000001",
+    "/citizen/profile",
+    "/citizen/notifications",
+    "/admin/dashboard",
+    "/admin/reports",
+    "/admin/reports/00000000-0000-4000-8000-000000000001",
+    "/admin/authorities",
+    "/admin/departments",
+    "/admin/analytics",
+    "/admin/audit-logs",
+    "/admin/users",
+    "/authority/dashboard",
+    "/authority/tasks",
+    "/authority/tasks/00000000-0000-4000-8000-000000000001",
+  ];
+  const errors: string[] = [];
+
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => errors.push(`page: ${error.message}`));
+
+  for (const route of routes) {
+    const response = await page.goto(route, { waitUntil: "networkidle" });
+    expect(response?.status(), `${route} response`).toBeLessThan(500);
+    await expect(page.locator("body")).not.toContainText(
+      "Application error: a client-side exception has occurred",
+    );
+  }
+
+  expect(errors).toEqual([]);
+});
+
 test("mobile navigation stays within the viewport on the landing page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Report an issue" }).first()).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(overflow).toBe(false);
+});
+
+test("Leaflet marker images are available to report maps", async ({ request }) => {
+  for (const asset of ["marker-icon.png", "marker-icon-2x.png", "marker-shadow.png"]) {
+    const response = await request.get(`/leaflet/${asset}`);
+    expect(response.status(), asset).toBe(200);
+    expect(response.headers()["content-type"], asset).toContain("image/png");
+  }
 });
