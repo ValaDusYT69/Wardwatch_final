@@ -1,10 +1,21 @@
 import Link from "next/link";
 import { ArrowRight, Plus } from "lucide-react";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { StatCard } from "@/components/dashboard/stat-card";
 
-export default async function CitizenDashboard() {
+export default function CitizenDashboard() {
+  return (
+    <Suspense fallback={<CitizenDashboardSkeleton />}>
+      <CitizenDashboardContent />
+    </Suspense>
+  );
+}
+
+async function CitizenDashboardContent() {
+  await connection();
   const p = await requireRole("CITIZEN");
   const db = await createClient();
   const { data: rows } = await db
@@ -66,6 +77,60 @@ export default async function CitizenDashboard() {
             <li><b className="mr-2 text-indigo-600">2</b>Describe the issue clearly.</li>
             <li><b className="mr-2 text-indigo-600">3</b>Upload useful photographs.</li>
           </ol>
+        </aside>
+      </section>
+    </main>
+  );
+}
+
+function CitizenDashboardSkeleton() {
+  return (
+    <main aria-busy="true" aria-label="Loading citizen dashboard" className="px-5 py-7 sm:px-8">
+      <span className="sr-only">Loading citizen dashboard</span>
+      <div className="flex flex-wrap items-end justify-between gap-5">
+        <div className="space-y-2">
+          <div className="h-4 w-36 animate-pulse rounded bg-slate-200" />
+          <div className="h-9 w-64 animate-pulse rounded bg-slate-200" />
+        </div>
+        <div className="h-11 w-40 animate-pulse rounded-xl bg-indigo-100" />
+      </div>
+
+      <section className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div className="surface rounded-2xl p-5" key={index}>
+            <div className="h-4 w-28 animate-pulse rounded bg-slate-200" />
+            <div className="mt-3 h-9 w-16 animate-pulse rounded bg-slate-200" />
+            <div className="mt-3 h-3 w-36 animate-pulse rounded bg-slate-100" />
+          </div>
+        ))}
+      </section>
+
+      <section className="mt-7 grid gap-5 xl:grid-cols-[1fr_320px]">
+        <div className="surface overflow-hidden rounded-2xl">
+          <div className="border-b border-slate-100 px-5 py-4">
+            <div className="h-3 w-20 animate-pulse rounded bg-slate-200" />
+            <div className="mt-2 h-5 w-32 animate-pulse rounded bg-slate-200" />
+          </div>
+          <div className="divide-y divide-slate-100" aria-hidden="true">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div className="flex items-center justify-between gap-4 px-5 py-4" key={index}>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-slate-200" />
+                  <div className="h-3 w-28 animate-pulse rounded bg-slate-100" />
+                </div>
+                <div className="h-6 w-24 animate-pulse rounded-full bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <aside className="surface rounded-2xl p-5" aria-hidden="true">
+          <div className="h-3 w-20 animate-pulse rounded bg-slate-200" />
+          <div className="mt-3 h-5 w-40 animate-pulse rounded bg-slate-200" />
+          <div className="mt-6 grid gap-4">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div className="h-4 w-full animate-pulse rounded bg-slate-100" key={index} />
+            ))}
+          </div>
         </aside>
       </section>
     </main>

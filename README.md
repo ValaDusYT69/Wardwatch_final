@@ -2,58 +2,36 @@
 
 WardWatch is a Next.js civic issue reporting and resolution platform using Supabase Auth, PostgreSQL, Storage, RLS and Leaflet.
 
-## Installation
+## Windows setup
+
+Requirements: Node.js 20.9 or newer and npm. From PowerShell, open this repository:
 
 ```powershell
+Set-Location C:\Users\user\Wardwatch
 npm.cmd ci
 ```
 
-Set the following values in the root `.env.local` file:
+Configure `.env.local` in the repository root with the owner's existing hosted project:
 
 ```dotenv
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+NEXT_PUBLIC_SUPABASE_URL=https://wndjhoiuwrgwydauttte.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=enter-the-existing-owner-provided-publishable-key-here
 ```
 
-Find both values in **Supabase Dashboard → Project Settings → API**. Use the Project URL and the Publishable key (or legacy `anon` key); never put a `service_role` or secret API key in frontend code. The `.env.local` file is ignored by Git.
+If `.env.local` does not exist, copy the safe template with `Copy-Item .env.example .env.local`, then replace both values as needed. Do not overwrite an existing valid `.env.local`. Edit the key directly in the local file; do not paste it into chat, commit it, or use a service-role/secret key. The key must be the existing project's publishable key supplied by its owner.
 
-For local email/password, password-recovery, and Google sign-in, set the Supabase project's **Authentication → URL Configuration** Site URL to `http://localhost:3000` and allow the local redirects `http://localhost:3000/auth/callback` and `http://localhost:3000/reset-password`. Google sign-in also requires the Google provider to be configured in **Authentication → Providers**. Database-backed features require the WardWatch schema, RLS policies, and private `report-media` Storage bucket to already exist; this setup does not apply migrations or change remote data.
+This setup uses the existing shared hosted Supabase project only. Do not create a project or local database, run migrations, seed data, reset or repair migration history, or use the Supabase CLI's remote database commands. The `SUPABASE_SETUP_AND_TEST.md` file contains historical migration review material; its database-creation and migration procedures are not instructions for this setup.
 
-The other `env(...)` references in `supabase/config.jsonc` are optional local Supabase CLI integrations (OpenAI Studio, S3-compatible settings, and provider secrets), not Next.js app runtime requirements.
+## Authentication redirect URLs
 
-## Supabase setup
+In the existing project's Supabase Dashboard, open **Authentication → URL Configuration** and allow these local redirect URLs:
 
-The Supabase CLI is pinned as a local development dependency. The existing migrations and `seed.sql` are preserved.
+- `http://localhost:3000/auth/callback` (Google OAuth return to the app)
+- `http://localhost:3000/reset-password` (password reset return)
 
-```powershell
-npm.cmd run db:cli
-npm.cmd run db:status
-npm.cmd run db:status:remote
-npm.cmd run db:migrations
-npm.cmd run db:push:dry
-```
+If you use `127.0.0.1` instead of `localhost`, add `http://127.0.0.1:3000/auth/callback` and `http://127.0.0.1:3000/reset-password` too. If port 3000 is occupied and Next.js selects another port, add the same two URLs with that actual port. The Google provider's authorized redirect URI remains the hosted Supabase callback `https://wndjhoiuwrgwydauttte.supabase.co/auth/v1/callback`; do not change Google Cloud credentials as part of local setup.
 
-Remote CLI scripts require an explicit login and project link. They are not run automatically. Do not run `db:push:dry` or remote migration commands until the project reference and migration history are verified.
-
-Six migrations were previously applied manually to the test project. A fresh migration reconciliation must inspect actual remote objects before any migration repair or push. Use the owner-only first-Admin procedure in `SUPABASE_SETUP_AND_TEST.md`; never replace it with a direct role update or public bootstrap API.
-
-## Browser tests
-
-```powershell
-npm.cmd run test:e2e
-```
-
-The included Playwright suite covers public pages, browser validation, responsive overflow, and unauthenticated role-route blocking. It does not claim live authenticated or database integration.
-
-## Local development
-
-```powershell
-npm.cmd run dev
-```
-
-Open `http://localhost:3000`.
-
-## Validation
+## Run and validate
 
 ```powershell
 npm.cmd run lint
@@ -61,9 +39,12 @@ npx.cmd next typegen
 npx.cmd tsc --noEmit
 npm.cmd run test
 npm.cmd run build
+npm.cmd run dev
 ```
 
-Live Supabase integration and browser testing require configured environment variables and applied migrations.
+Open the localhost URL printed by Next.js. The included automated tests cover application code and unauthenticated route behavior; they do not prove live login, report submission, map/photo upload, or role permissions. Those live checks require the owner's publishable key, configured Supabase Auth providers/redirects, and an authorized test account. Do not alter production data or the shared schema to perform them.
+
+For browser tests, run `npm.cmd run test:e2e`.
 
 ## Role hierarchy
 

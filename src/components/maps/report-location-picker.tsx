@@ -2,6 +2,7 @@
 
 import { MapContainer, Marker, TileLayer, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+import { reportMarkerIcon } from "./leaflet-marker-icon";
 
 function Clicker({
   value,
@@ -19,6 +20,7 @@ function Clicker({
   return (
     <Marker
       position={value}
+      icon={reportMarkerIcon}
       draggable
       eventHandlers={{
         dragend(event) {
@@ -39,14 +41,21 @@ export function ReportLocationPicker({
   onChange: (value: { lat: number; lng: number }) => void;
 }) {
   return (
-    <div className="h-72 overflow-hidden rounded-xl border border-slate-200">
-      <MapContainer center={value} zoom={14} className="h-full w-full">
-        <TileLayer
-          attribution="&copy; OpenStreetMap contributors"
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-        <Clicker value={value} onChange={onChange} />
-      </MapContainer>
+    <div>
+      <div className="h-72 overflow-hidden rounded-2xl border border-slate-200 shadow-sm sm:h-96">
+        <MapContainer
+          center={value}
+          zoom={14}
+          attributionControl={false}
+          className="h-full w-full"
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          <Clicker value={value} onChange={onChange} />
+        </MapContainer>
+      </div>
     </div>
   );
 }

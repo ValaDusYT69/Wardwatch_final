@@ -1,5 +1,7 @@
 # WardWatch Supabase Setup and Test Guide
 
+> **Existing-project setup warning:** This file is historical migration/schema review material, not the setup procedure for the owner's shared hosted project. For local application setup, use `README.md` and the existing project URL. Do not follow instructions here to create a project, execute SQL, apply or repair migrations, seed data, or run remote database commands for this setup.
+
 ## Pre-flight result
 
 This is a static review of the checked-in migrations and application calls. No `.env.local` values were read, no remote Supabase project was contacted, and no SQL was executed.
