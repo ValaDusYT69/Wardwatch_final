@@ -35,6 +35,7 @@ If you use `127.0.0.1` instead of `localhost`, add `http://127.0.0.1:3000/auth/c
 
 ```powershell
 npm.cmd run lint
+npx.cmd next typegen
 npx.cmd tsc --noEmit
 npm.cmd run test
 npm.cmd run build
