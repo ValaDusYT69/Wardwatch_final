@@ -17,4 +17,10 @@ describe("workflow database contract", () => {
     expect(migration).toContain("revoke all on function public.transition_report");
     expect(migration).toContain("grant execute on function public.admin_verify_report");
   });
+
+  it("revalidates Admin assignment eligibility and verified report state in the database RPC", () => {
+    expect(migration).toContain("role='AUTHORITY' and department_id=p_department_id");
+    expect(migration).toContain("array['VERIFIED']::public.report_status[],'ASSIGNED'");
+    expect(migration).toContain("insert into public.assignments(report_id,authority_id,department_id,assigned_by)");
+  });
 });

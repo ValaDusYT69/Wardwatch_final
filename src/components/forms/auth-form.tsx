@@ -46,8 +46,15 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "forgot" }) {
       }
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).single();
-      router.push(profile?.role === "ADMIN" ? "/admin/dashboard" : profile?.role === "AUTHORITY" ? "/authority/dashboard" : "/citizen/dashboard");
+      const { data: profile, error: profileError } = await supabase.from("profiles").select("role,is_active").eq("id", data.user.id).single();
+      if (profileError) throw profileError;
+      if (!profile || !profile.is_active) throw new Error("This account is not active.");
+      const destination = profile.role === "SUPER_ADMIN" ? "/super-admin/dashboard"
+        : profile.role === "ADMIN" ? "/admin/dashboard"
+          : profile.role === "AUTHORITY" ? "/authority/dashboard"
+            : profile.role === "CITIZEN" ? "/citizen/dashboard" : undefined;
+      if (!destination) throw new Error("This account has an unsupported role.");
+      router.push(destination);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to complete the request.");
     } finally {
