@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ClipboardCheck, ShieldCheck } from "lucide-react";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { AdminPageLoading } from "@/components/admin/admin-page-loading";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { ReportStatusChart } from "@/components/dashboard/report-status-chart";
 import { getAdminReportMetrics } from "@/lib/admin/report-metrics";
+import { StatusBadge } from "@/components/reports/status-badge";
 
 export default function AdminDashboard() {
   return (
@@ -45,10 +46,24 @@ async function AdminDashboardContent() {
 
   return (
     <main className="px-5 py-7 sm:px-8">
-      <div>
-        <p className="text-sm font-semibold text-slate-500">Administration</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">Operations overview</h1>
-      </div>
+      <section className="portal-welcome grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div>
+          <p className="welcome-kicker text-xs font-extrabold uppercase tracking-[0.18em]">Civic coordination</p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Move the work that matters forward.</h1>
+          <p className="welcome-copy mt-3 max-w-2xl text-sm leading-6 sm:text-base">Review community reports, connect them with the right teams, and keep every decision visible and accountable.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link className="primary-button bg-white text-slate-900 hover:bg-slate-100" href="/admin/reports">
+              <ClipboardCheck className="size-4" aria-hidden="true" /> Review reports
+            </Link>
+            <Link className="secondary-button border-white/20 bg-white/10 text-white hover:bg-white/15" href="/admin/authority-applications">
+              Authority applications <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+        <div className="welcome-icon mx-auto grid size-24 place-items-center rounded-[1.7rem] lg:mr-6 lg:size-28" aria-hidden="true">
+          <ShieldCheck className="size-10" />
+        </div>
+      </section>
       {metrics.ok ? (
         <>
           <section className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -91,8 +106,8 @@ async function AdminDashboardContent() {
             {recentResult.data.map((report) => (
               <Link href={`/admin/reports/${report.id}`} className="grid gap-3 px-5 py-4 hover:bg-slate-50 sm:grid-cols-[1fr_auto_auto]" key={report.id}>
                 <div className="min-w-0"><p className="truncate font-bold text-slate-900">{report.title}</p><p className="mt-1 text-xs text-slate-500">{report.reference_number}</p></div>
-                <span className="w-fit rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{report.status}</span>
-                <span className="w-fit rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">{report.priority}</span>
+                <StatusBadge status={report.status} />
+                <span className={`priority-badge priority-${report.priority.toLowerCase()}`}>{report.priority}</span>
               </Link>
             ))}
           </div>

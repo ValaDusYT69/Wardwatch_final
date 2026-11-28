@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
+import { StatusBadge } from "@/components/reports/status-badge";
 
 export default function Reports() {
   return (
@@ -60,7 +61,7 @@ async function ReportsContent() {
                 <p className="mt-2 text-sm text-slate-500">{category?.name ?? "Category unavailable"} · {ward?.name ?? "Ward unavailable"}</p>
               </div>
               <div className="flex items-center justify-between gap-4 md:flex-col md:items-end">
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{report.status}</span>
+                <StatusBadge status={report.status} />
                 <time dateTime={report.created_at} className="text-xs text-slate-500">{new Date(report.created_at).toLocaleDateString()}</time>
               </div>
             </Link>

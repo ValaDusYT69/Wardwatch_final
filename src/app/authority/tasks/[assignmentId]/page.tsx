@@ -2,6 +2,9 @@ import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { TaskActions } from "@/components/reports/task-actions";
+import { ReportConversation } from "@/components/reports/report-conversation";
+import { StatusBadge } from "@/components/reports/status-badge";
+import { ReportLocationMap } from "@/components/maps/report-location-map";
 
 export default async function Task({params}:{params:Promise<{assignmentId:string}>}){
   const p=await requireRole("AUTHORITY");
@@ -14,7 +17,7 @@ export default async function Task({params}:{params:Promise<{assignmentId:string
     <main className="px-5 py-7 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-sm font-semibold text-slate-500">{report.reference_number}</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">{report.title}</h1></div>
-        <span className="rounded-full bg-slate-900 px-3 py-1.5 text-xs font-bold text-white">{report.status}</span>
+        <StatusBadge status={report.status} />
       </div>
       <div className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="grid gap-5">
@@ -25,11 +28,16 @@ export default async function Task({params}:{params:Promise<{assignmentId:string
               <div className="sm:col-span-2"><dt className="text-xs font-bold text-slate-400">Address</dt><dd className="mt-1 font-semibold text-slate-800">{report.address}</dd></div>
               <div className="sm:col-span-2"><dt className="text-xs font-bold text-slate-400">Map point</dt><dd className="mt-1 font-semibold text-slate-800">{report.latitude}, {report.longitude}</dd></div>
             </dl>
+            <div className="mt-5">
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">Incident location</p>
+              <ReportLocationMap latitude={Number(report.latitude)} longitude={Number(report.longitude)} />
+            </div>
           </section>
           <section className="surface rounded-2xl p-5 sm:p-6">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Work progress</p>
             <TaskActions assignmentId={data.id} reportId={report.id} status={report.status}/>
           </section>
+          <ReportConversation reportId={report.id} currentUserId={p.id} />
         </div>
         <aside className="surface h-fit rounded-2xl p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Task instructions</p>

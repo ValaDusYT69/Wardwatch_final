@@ -8,6 +8,8 @@ import { AdminPageLoading } from "@/components/admin/admin-page-loading";
 import { AdminReportActions } from "@/components/reports/admin-report-actions";
 import { ReportImageGallery } from "@/components/reports/report-image-gallery";
 import { ReportLocationMap } from "@/components/maps/report-location-map";
+import { ReportConversation } from "@/components/reports/report-conversation";
+import { StatusBadge } from "@/components/reports/status-badge";
 
 type AdminReportDetailParams = Promise<{ reportId: string }>;
 
@@ -21,7 +23,7 @@ export default function AdminReportDetail({ params }: { params: AdminReportDetai
 
 async function AdminReportDetailContent({ params }: { params: AdminReportDetailParams }) {
   await connection();
-  await requireRole("ADMIN");
+  const profile = await requireRole("ADMIN");
   const { reportId } = await params;
   const db = await createClient();
   const reportResult = await db
@@ -50,7 +52,7 @@ async function AdminReportDetailContent({ params }: { params: AdminReportDetailP
   const report = reportResult.data;
   const [authorityOptionsResult, departmentOptionsResult] = report.status === "VERIFIED"
     ? await Promise.all([
-      db.from("profiles").select("id,full_name,department_id").eq("role", "AUTHORITY").order("full_name"),
+      db.from("profiles").select("id,full_name,department_id").eq("role", "AUTHORITY").eq("is_active", true).order("full_name"),
       db.from("departments").select("id,name").order("name"),
     ])
     : [null, null];
@@ -73,7 +75,7 @@ async function AdminReportDetailContent({ params }: { params: AdminReportDetailP
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">{report.title}</h1>
           <p className="mt-2 text-sm text-slate-500">Submitted {new Date(report.created_at).toLocaleString()}</p>
         </div>
-        <span className="rounded-full bg-slate-900 px-3 py-1.5 text-xs font-bold text-white">{report.status.replaceAll("_", " ")}</span>
+        <StatusBadge status={report.status} />
       </div>
       <div className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-5">
@@ -135,6 +137,7 @@ async function AdminReportDetailContent({ params }: { params: AdminReportDetailP
               <p className="mt-4 text-sm text-slate-500">No status changes have been recorded.</p>
             )}
           </section>
+          <ReportConversation reportId={report.id} currentUserId={profile.id} />
         </div>
 
         <aside className="surface h-fit rounded-2xl p-5">

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
+import { getAuthDiagnostic, getLoginErrorCode, getRoleRedirect } from "@/lib/auth/login-errors";
+import { isAuthProfileActive, loadAuthProfile } from "@/lib/auth/load-auth-profile";
 import { createClient } from "@/lib/supabase/server";
 
-const redirects: Record<string, string> = {
-  SUPER_ADMIN: "/super-admin/dashboard",
-  ADMIN: "/admin/dashboard",
-  AUTHORITY: "/authority/dashboard",
-  CITIZEN: "/citizen/dashboard",
-};
+function loginRedirect(requestUrl: URL, error?: string) {
+  const destination = new URL("/login", requestUrl.origin);
+  if (error) destination.searchParams.set("error", error);
+  return NextResponse.redirect(destination);
+}
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
@@ -14,31 +15,50 @@ export async function GET(request: Request) {
   const oauthError = requestUrl.searchParams.get("error");
 
   if (oauthError) {
-    return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(oauthError)}`, requestUrl.origin));
+    return loginRedirect(requestUrl, oauthError === "access_denied" ? "oauth_cancelled" : "oauth_failed");
   }
   if (!code) {
-    return NextResponse.redirect(new URL("/login?error=missing_oauth_code", requestUrl.origin));
+    return loginRedirect(requestUrl, "missing_oauth_code");
   }
 
   try {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) throw error;
+    const supabase = await createClient({ throwOnCookieWriteError: true });
+    const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+    if (exchangeError) throw exchangeError;
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) throw authError ?? new Error("Session user unavailable");
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("role,is_active")
-      .eq("id", authData.user.id)
-      .maybeSingle();
-    if (profileError) throw profileError;
-    if (!profile || !profile.is_active || !redirects[profile.role]) {
-      return NextResponse.redirect(new URL("/login?error=profile_not_ready", requestUrl.origin));
+    const { data: profile, error: profileError } = await loadAuthProfile(supabase, authData.user.id);
+    if (profileError) {
+      console.error("OAuth profile lookup failed", getAuthDiagnostic(profileError));
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+      if (signOutError) console.error("OAuth cleanup after profile lookup failure failed", getAuthDiagnostic(signOutError));
+      return loginRedirect(requestUrl, profileError.code === "42501" ? "profile_permission_denied" : "profile_lookup_failed");
     }
-    const destination = redirects[profile.role];
+    if (!profile) {
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+      if (signOutError) console.error("OAuth cleanup after missing profile failed", getAuthDiagnostic(signOutError));
+      return loginRedirect(requestUrl, "profile_missing");
+    }
+    if (!isAuthProfileActive(profile)) {
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+      if (signOutError) console.error("OAuth cleanup after inactive profile failed", getAuthDiagnostic(signOutError));
+      return loginRedirect(requestUrl, "profile_inactive");
+    }
+    const destination = getRoleRedirect(profile.role);
+    if (!destination) {
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+      if (signOutError) console.error("OAuth cleanup after unsupported role failed", getAuthDiagnostic(signOutError));
+      return loginRedirect(requestUrl, "unsupported_role");
+    }
     return NextResponse.redirect(new URL(destination, requestUrl.origin));
   } catch (error) {
-    const message = error instanceof Error ? error.message : "oauth_callback_failed";
-    return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(message)}`, requestUrl.origin));
+    console.error("OAuth callback failed", getAuthDiagnostic(error));
+    const code = getLoginErrorCode(error);
+    return loginRedirect(
+      requestUrl,
+      code === "configuration_error" || code === "session_cookie_failure" || code === "network_error"
+        ? code
+        : "oauth_failed",
+    );
   }
 }

@@ -7,20 +7,37 @@ import { createClient } from "@/lib/supabase/server";
 import { ReportImageGallery } from "@/components/reports/report-image-gallery";
 import { ReopenButton } from "@/components/reports/reopen-button";
 import { ReportLocationMap } from "@/components/maps/report-location-map";
+import { ReportConversation } from "@/components/reports/report-conversation";
+import { StatusBadge } from "@/components/reports/status-badge";
+import { CheckCircle2 } from "lucide-react";
 
 type ReportDetailParams = Promise<{ reportId: string }>;
+type ReportDetailSearchParams = Promise<{ submitted?: string | string[] }>;
 
-export default function ReportDetail({ params }: { params: ReportDetailParams }) {
+export default function ReportDetail({
+  params,
+  searchParams,
+}: {
+  params: ReportDetailParams;
+  searchParams: ReportDetailSearchParams;
+}) {
   return (
     <Suspense fallback={<ReportDetailSkeleton />}>
-      <ReportDetailContent params={params} />
+      <ReportDetailContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function ReportDetailContent({ params }: { params: ReportDetailParams }) {
+async function ReportDetailContent({
+  params,
+  searchParams,
+}: {
+  params: ReportDetailParams;
+  searchParams: ReportDetailSearchParams;
+}) {
   await connection();
   const { reportId } = await params;
+  const { submitted } = await searchParams;
   const validId = z.string().uuid().safeParse(reportId);
   if (!validId.success) notFound();
 
@@ -61,6 +78,17 @@ async function ReportDetailContent({ params }: { params: ReportDetailParams }) {
 
   return (
     <main className="px-5 py-7 sm:px-8">
+      {submitted === "1" && (
+        <section className="report-success mb-6 flex items-start gap-4 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-white p-5 shadow-sm" role="status">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+            <CheckCircle2 className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="font-bold text-emerald-950">Your concern has been received.</h2>
+            <p className="mt-1 text-sm leading-6 text-emerald-900/80">Your report is now in WardWatch&apos;s review workflow. You can follow each update here.</p>
+          </div>
+        </section>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-slate-500">{data.reference_number}</p>
@@ -69,7 +97,7 @@ async function ReportDetailContent({ params }: { params: ReportDetailParams }) {
             Submitted <time dateTime={data.created_at}>{new Date(data.created_at).toLocaleString()}</time>
           </p>
         </div>
-        <span className="rounded-full bg-slate-900 px-3 py-1.5 text-xs font-bold text-white">{data.status}</span>
+        <StatusBadge status={data.status} />
       </div>
       <div className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-5">
@@ -95,6 +123,7 @@ async function ReportDetailContent({ params }: { params: ReportDetailParams }) {
             <h2 className="font-bold text-slate-950">Resolution evidence</h2>
             <div className="mt-4"><ReportImageGallery media={media} kinds={["BEFORE", "AFTER"]} /></div>
           </section>
+          <ReportConversation reportId={data.id} currentUserId={profile.id} />
         </div>
         <aside className="grid h-fit gap-5">
           {data.status === "RESOLVED" && <ReopenButton reportId={data.id} />}

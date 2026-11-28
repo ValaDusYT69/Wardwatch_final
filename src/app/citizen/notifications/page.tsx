@@ -1,9 +1,20 @@
+import { connection } from "next/server";
+import { Suspense } from "react";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { NotificationActions } from "@/components/notifications/notification-actions";
 
-export default async function Notifications(){
+export default function Notifications() {
+  return (
+    <Suspense fallback={<NotificationsLoading />}>
+      <NotificationsContent />
+    </Suspense>
+  );
+}
+
+async function NotificationsContent() {
+  await connection();
   const p=await requireRole("CITIZEN");
   const db=await createClient();
   const {data:rows}=await db.from("notifications").select("*").eq("recipient_id",p.id).order("created_at",{ascending:false});
@@ -23,6 +34,24 @@ export default async function Notifications(){
           </article>
         ))}
         {!data.length && <div className="surface rounded-2xl px-6 py-16 text-center"><p className="font-bold text-slate-950">You have no notifications</p><p className="mt-2 text-sm text-slate-500">Report updates will appear here.</p></div>}
+      </section>
+    </main>
+  );
+}
+
+function NotificationsLoading() {
+  return (
+    <main aria-busy="true" aria-label="Loading notifications" className="px-5 py-7 sm:px-8">
+      <span className="sr-only">Loading notifications</span>
+      <div className="h-9 w-52 animate-pulse rounded bg-slate-200" />
+      <section className="mt-7 grid max-w-3xl gap-3" aria-hidden="true">
+        {[1, 2, 3].map((item) => (
+          <div className="surface space-y-3 rounded-2xl p-5" key={item}>
+            <div className="h-4 w-48 animate-pulse rounded bg-slate-200" />
+            <div className="h-3 w-full animate-pulse rounded bg-slate-100" />
+            <div className="h-3 w-32 animate-pulse rounded bg-slate-100" />
+          </div>
+        ))}
       </section>
     </main>
   );

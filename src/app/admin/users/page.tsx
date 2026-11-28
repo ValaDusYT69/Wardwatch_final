@@ -14,11 +14,20 @@ export default function AdminUsers() {
 
 async function AdminUsersContent() {
   await connection();
-  await requireRole("ADMIN");
+  const profile = await requireRole("ADMIN");
+  const canManageAppointments = profile.role === "SUPER_ADMIN";
   return (
     <main className="px-5 py-7 sm:px-8">
-      <div><p className="text-sm font-semibold text-slate-500">Administration</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">Users</h1><p className="mt-2 text-sm text-slate-500">Registered profiles only. Role changes are intentionally disabled.</p></div>
-      <AdminUsersTable />
+      <div>
+        <p className="text-sm font-semibold text-slate-500">Administration</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">Users</h1>
+        <p className="mt-2 text-sm text-slate-500">
+          {canManageAppointments
+            ? "Appoint eligible Citizens as Admins or revoke Admin appointments. Changes are audited."
+            : "Registered profiles are visible here. Only Super Admins can appoint or revoke Admins."}
+        </p>
+      </div>
+      <AdminUsersTable canManageAppointments={canManageAppointments} />
     </main>
   );
 }

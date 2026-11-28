@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, HeartHandshake, MapPin, Plus } from "lucide-react";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { StatCard } from "@/components/dashboard/stat-card";
+import { StatusBadge } from "@/components/reports/status-badge";
 
 export default function CitizenDashboard() {
   return (
@@ -31,13 +32,29 @@ async function CitizenDashboardContent() {
 
   return (
     <main className="px-5 py-7 sm:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <p className="text-sm font-semibold text-slate-500">Citizen workspace</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">Welcome back{p.full_name ? `, ${p.full_name.split(" ")[0]}` : ""}</h1>
+      <section className="portal-welcome grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="max-w-2xl">
+          <p className="welcome-kicker text-xs font-extrabold uppercase tracking-[0.18em]">Your neighborhood, in motion</p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+            Welcome{p.full_name ? `, ${p.full_name.split(" ")[0]}` : " to WardWatch"}
+          </h1>
+          <p className="mt-3 text-xl font-semibold leading-snug text-white sm:text-2xl">Your voice can make your neighbourhood better.</p>
+          <p className="welcome-copy mt-3 max-w-xl text-sm leading-6 sm:text-base">Share what needs attention nearby. Follow each update as your report moves toward real-world action.</p>
+          <Link className="primary-button mt-6 bg-white text-slate-900 hover:bg-slate-100" href="/citizen/reports/new">
+            <Plus className="size-4" aria-hidden="true" /> Report an issue
+          </Link>
         </div>
-        <Link className="primary-button" href="/citizen/reports/new"><Plus className="size-4" />Report an issue</Link>
-      </div>
+        <div className="relative mx-auto grid size-44 place-items-center sm:size-52 lg:mr-5" aria-hidden="true">
+          <span className="absolute inset-2 rounded-full border border-white/15" />
+          <span className="absolute inset-7 rounded-full border border-white/15" />
+          <span className="absolute inset-12 rounded-full border border-white/15" />
+          <span className="welcome-icon grid size-16 place-items-center rounded-[1.35rem]">
+            <MapPin className="size-7" />
+          </span>
+          <span className="absolute right-8 top-8 grid size-9 place-items-center rounded-full bg-white/10 text-emerald-200"><HeartHandshake className="size-4" /></span>
+          <span className="absolute bottom-8 left-7 size-2.5 rounded-full bg-teal-200 shadow-[0_0_16px_rgba(153,246,228,.8)]" />
+        </div>
+      </section>
 
       <section className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total reports" value={data.length} detail="All submitted reports" />
@@ -57,7 +74,7 @@ async function CitizenDashboardContent() {
               {reports.map((report) => (
                 <Link href={`/citizen/reports/${report.id}`} className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-slate-50" key={report.id}>
                   <div className="min-w-0"><p className="truncate font-bold text-slate-900">{report.title}</p><p className="mt-1 text-xs text-slate-500">{report.reference_number}</p></div>
-                  <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{report.status}</span>
+                  <StatusBadge status={report.status} />
                 </Link>
               ))}
             </div>
@@ -70,12 +87,12 @@ async function CitizenDashboardContent() {
           )}
         </div>
         <aside className="surface rounded-2xl p-5">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Guidance</p>
-          <h2 className="mt-2 font-bold text-slate-950">Reporting checklist</h2>
-          <ol className="mt-5 grid gap-4 text-sm text-slate-600">
-            <li><b className="mr-2 text-indigo-600">1</b>Add an accurate location.</li>
-            <li><b className="mr-2 text-indigo-600">2</b>Describe the issue clearly.</li>
-            <li><b className="mr-2 text-indigo-600">3</b>Upload useful photographs.</li>
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">A clear path forward</p>
+          <h2 className="mt-2 font-bold text-slate-950">From your voice to visible progress</h2>
+          <ol className="journey-track mt-5 text-sm text-slate-600">
+            <li className="journey-step"><span className="journey-icon"><MapPin className="size-4" /></span><span className="pt-1"><b className="block text-slate-900">You report it</b><span className="mt-1 block">Share the issue and its location.</span></span></li>
+            <li className="journey-step"><span className="journey-icon"><HeartHandshake className="size-4" /></span><span className="pt-1"><b className="block text-slate-900">Teams take action</b><span className="mt-1 block">Review and field work are tracked.</span></span></li>
+            <li className="journey-step"><span className="journey-icon"><ArrowRight className="size-4" /></span><span className="pt-1"><b className="block text-slate-900">You see the outcome</b><span className="mt-1 block">Follow updates on your report.</span></span></li>
           </ol>
         </aside>
       </section>

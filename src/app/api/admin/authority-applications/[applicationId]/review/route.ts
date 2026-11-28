@@ -1,9 +1,13 @@
 import { ZodError } from "zod";
-import { apiError, ok } from "@/lib/api";
+import { apiError, getApiErrorInfo, ok } from "@/lib/api";
 import { authorityApplicationReviewSchema } from "@/lib/authority-applications/validation";
 import { isAdministrativeRole } from "@/lib/permissions";
 import { getCurrentProfile } from "@/lib/auth/require-user";
 import { createClient } from "@/lib/supabase/server";
+import {
+  authorityApplicationSchemaUnavailable,
+  isAuthorityApplicationSchemaMissing,
+} from "@/lib/authority-applications/errors";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -27,9 +31,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     return ok(data);
   } catch (error) {
     if (error instanceof ZodError) return apiError(error);
+    const errorInfo = getApiErrorInfo(error);
     console.error("Could not review Authority application", {
-      message: error instanceof Error ? error.message : "Unknown application review error",
+      message: errorInfo.message,
+      code: errorInfo.code,
+      details: errorInfo.details,
+      hint: errorInfo.hint,
     });
+    if (isAuthorityApplicationSchemaMissing(error)) return authorityApplicationSchemaUnavailable();
     return apiError(error);
   }
 }

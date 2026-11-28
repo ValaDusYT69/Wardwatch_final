@@ -1,9 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getLoginErrorMessage } from "@/lib/auth/login-errors";
+
+function subscribeToLocation(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+
+function getLocationSearch() {
+  return window.location.search;
+}
+
+function getServerLocationSearch() {
+  return "";
+}
 
 export function AuthForm({ mode }: { mode: "login" | "register" | "forgot" }) {
   const [message, setMessage] = useState<string>();
@@ -11,6 +25,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "forgot" }) {
   const [showPassword, setShowPassword] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
   const router = useRouter();
+  const search = useSyncExternalStore(subscribeToLocation, getLocationSearch, getServerLocationSearch);
+  const callbackError = mode === "login" ? new URLSearchParams(search).get("error") : null;
 
   async function submit(form: FormData) {
     setMessage(undefined);
@@ -18,8 +34,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "forgot" }) {
     try {
       const email = String(form.get("email") || "");
       const password = String(form.get("password") || "");
-      const supabase = createClient();
       if (mode === "forgot") {
+        const supabase = createClient();
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/reset-password`,
         });
@@ -36,6 +52,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "forgot" }) {
           setMessage("Use at least 8 characters with a letter and a number.");
           return;
         }
+        const supabase = createClient();
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -44,19 +61,24 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "forgot" }) {
         setMessage(error?.message ?? "Registration successful. Check your email to confirm your account.");
         return;
       }
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      const { data: profile, error: profileError } = await supabase.from("profiles").select("role,is_active").eq("id", data.user.id).single();
-      if (profileError) throw profileError;
-      if (!profile || !profile.is_active) throw new Error("This account is not active.");
-      const destination = profile.role === "SUPER_ADMIN" ? "/super-admin/dashboard"
-        : profile.role === "ADMIN" ? "/admin/dashboard"
-          : profile.role === "AUTHORITY" ? "/authority/dashboard"
-            : profile.role === "CITIZEN" ? "/citizen/dashboard" : undefined;
-      if (!destination) throw new Error("This account has an unsupported role.");
-      router.push(destination);
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const result: { error?: unknown; redirectTo?: unknown } = await response.json();
+      if (!response.ok) {
+        setMessage(getLoginErrorMessage(result.error));
+        return;
+      }
+      if (typeof result.redirectTo !== "string") {
+        setMessage(getLoginErrorMessage("unexpected"));
+        return;
+      }
+      router.replace(result.redirectTo);
+      router.refresh();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to complete the request.");
+      setMessage(getLoginErrorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -73,9 +95,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "forgot" }) {
           options: { redirectTo: callbackUrl, queryParams: { prompt: "select_account" } },
         });
         if (error) throw error;
-        if (data.url) window.location.assign(data.url);
+        if (!data.url) {
+          setMessage(getLoginErrorMessage("google_disabled"));
+          setOauthLoading(false);
+          return;
+        }
+        window.location.assign(data.url);
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Google sign-in is unavailable.");
+        setMessage(getLoginErrorMessage(error));
         setOauthLoading(false);
       }
   }
@@ -120,6 +147,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "forgot" }) {
         </button>
       )}
       {message && <p role="status" className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">{message}</p>}
+      {!message && callbackError && <p role="status" className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">{getLoginErrorMessage(callbackError)}</p>}
     </form>
   );
 }

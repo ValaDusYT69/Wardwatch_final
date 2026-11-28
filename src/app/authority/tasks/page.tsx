@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ClipboardCheck } from "lucide-react";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
+import { StatusBadge } from "@/components/reports/status-badge";
 
 export default async function Tasks() {
   const p = await requireRole("AUTHORITY");
@@ -25,7 +26,7 @@ export default async function Tasks() {
             <Link href={`/authority/tasks/${assignment.id}`} className="surface group rounded-2xl p-5 hover:-translate-y-0.5 hover:border-indigo-200" key={assignment.id}>
               <div className="flex items-start justify-between gap-4">
                 <span className="grid size-10 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><ClipboardCheck className="size-5" /></span>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{report?.status ?? "ASSIGNED"}</span>
+                <StatusBadge status={report?.status ?? "ASSIGNED"} />
               </div>
               <p className="mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">{report?.reference_number}</p>
               <h2 className="mt-2 font-bold text-slate-950 group-hover:text-indigo-700">{report?.title ?? "Assigned report"}</h2>
